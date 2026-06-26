@@ -82,9 +82,9 @@ export default function CartPageClient() {
           <aside className="cart-summary">
             <h2>Totale</h2>
             <p>&euro; {formatPrice(totalCents)}</p>
-            <button className="button button-dark" type="button" disabled>
+            <Link className="button button-dark" href="/checkout">
               Vai al checkout
-            </button>
+            </Link>
           </aside>
         </div>
       </section>

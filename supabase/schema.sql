@@ -70,6 +70,38 @@ create table if not exists inventory (
   check (reserved_quantity <= quantity)
 );
 
+create table if not exists orders (
+  id uuid primary key default gen_random_uuid(),
+  stripe_session_id text not null unique,
+  stripe_payment_intent_id text,
+  customer_email text,
+  status text not null default 'pending' check (status in ('pending', 'paid', 'canceled', 'refunded')),
+  fulfillment_method text check (fulfillment_method in ('courier', 'local_delivery', 'market_pickup')),
+  market_pickup_location text,
+  market_pickup_day text,
+  total_cents integer not null default 0 check (total_cents >= 0),
+  currency text not null default 'EUR',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references orders(id) on delete cascade,
+  product_variant_id uuid references product_variants(id) on delete set null,
+  product_name text not null,
+  variant_label text,
+  unit_price_cents integer not null check (unit_price_cents >= 0),
+  quantity integer not null check (quantity > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists orders_stripe_session_id_idx on orders(stripe_session_id);
+create index if not exists order_items_order_id_idx on order_items(order_id);
+
+alter table orders enable row level security;
+alter table order_items enable row level security;
+
 create index if not exists products_status_featured_idx on products(status, featured);
 create index if not exists products_status_new_arrival_idx on products(status, is_new_arrival);
 create index if not exists products_status_sale_idx on products(status, is_on_sale);
@@ -85,6 +117,10 @@ grant select on products to anon, authenticated;
 grant select on product_images to anon, authenticated;
 grant select on product_variants to anon, authenticated;
 grant select on inventory to anon, authenticated;
+
+grant usage on schema public to service_role;
+grant select, insert, update on products, product_variants, inventory to service_role;
+grant select, insert, update on orders, order_items to service_role;
 
 insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true)
